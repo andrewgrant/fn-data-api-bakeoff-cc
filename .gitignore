@@ -59,3 +59,4 @@ docker-volumes/
 # Tmp
 tmp/
 *.tmp
+*.tsbuildinfo

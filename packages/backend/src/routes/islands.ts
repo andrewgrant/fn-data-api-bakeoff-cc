@@ -5,11 +5,13 @@ import { TtlLruCache } from '../lib/cache.js';
 
 const cache = new TtlLruCache<unknown>(256, 30_000);
 
-// Maps the ?sort= API value to the islands column that backs it. Anything
-// not in this map is rejected by the route schema below.
+// Maps the ?sort= API value to the SQL expression that backs it. The
+// "players_now" sort falls back to peak_24h then peak_alltime so any island
+// we've ever scored ranks above ones we've never touched — important while
+// discovery is still catching up over the multi-hundred-thousand catalog.
 const SORT_COLUMNS: Record<string, string> = {
-  players_now: 'current_ccu',
-  peak_24h: 'peak_ccu_24h',
+  players_now: 'COALESCE(current_ccu, peak_ccu_24h, peak_ccu_alltime)',
+  peak_24h: 'COALESCE(peak_ccu_24h, peak_ccu_alltime)',
   peak_alltime: 'peak_ccu_alltime',
   minutes_24h: 'minutes_24h',
   favorites_total: 'favorites_total',
@@ -48,6 +50,7 @@ export async function islandsRoutes(server: FastifyInstance) {
             since: { type: 'string', enum: ['day', 'week', 'month', 'all'] },
             limit: { type: 'integer', minimum: 1, maximum: 200 },
             offset: { type: 'integer', minimum: 0 },
+            scored: { type: 'string', enum: ['true', 'false'] },
           },
         },
       },
@@ -65,6 +68,15 @@ export async function islandsRoutes(server: FastifyInstance) {
 
       const where: string[] = [];
       const params: (string | number)[] = [];
+      // Hide islands we've never scored OR confirmed dead, unless caller
+      // opts in explicitly. Without this the homepage lists 200k+ blank
+      // rows while discovery is still catching up.
+      const showOnlyScored = q.scored !== 'false';
+      if (showOnlyScored) {
+        where.push(
+          '(current_ccu > 0 OR peak_ccu_24h > 0 OR peak_ccu_alltime > 0)',
+        );
+      }
       if (q.mode) {
         where.push('category = ?');
         params.push(q.mode);

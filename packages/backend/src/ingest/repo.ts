@@ -120,11 +120,15 @@ export function setCursor(job: string, cursor: string | null) {
 
 // Selection rule for the "tracked" set — drives live-ccu, hourly rollups,
 // related-island lookups. See PLAN §6.3.
+//
+// Filters out "dead" islands (those discovery scored as 0 peak across the
+// full 7-day API window) so we don't waste budget polling them every 10 min.
 export function selectTrackedCodes(limit: number): string[] {
   const db = getDb();
   const rows = db
     .prepare(
       `SELECT code FROM islands
+       WHERE current_ccu > 0 OR peak_ccu_24h > 0 OR peak_ccu_alltime > 0
        ORDER BY COALESCE(current_ccu, peak_ccu_24h, peak_ccu_alltime, 0) DESC,
                 first_seen_at DESC
        LIMIT ?`,
@@ -153,14 +157,15 @@ export function selectAllCodes(): string[] {
   return rows.map((r) => r.code);
 }
 
-// Discovery sample: islands we've never scored, picked deterministically by
-// (last_refreshed_at, code) so repeat seeds chew through the backlog instead
-// of re-rolling the same dice each time. Used for cold-start.
+// Discovery sample: islands we've never asked the API about yet, picked
+// deterministically by (first_seen_at, code) so repeat runs chew through the
+// backlog instead of re-rolling the same dice. peak_ccu_alltime IS NULL
+// means "we haven't tried"; = 0 means "we tried and it's dead".
 export function selectUnscoredCodes(limit: number): string[] {
   const rows = getDb()
     .prepare(
       `SELECT code FROM islands
-       WHERE peak_ccu_24h IS NULL AND peak_ccu_alltime IS NULL
+       WHERE peak_ccu_alltime IS NULL
        ORDER BY first_seen_at DESC, code ASC
        LIMIT ?`,
     )

@@ -6,8 +6,10 @@ const PAGE_SIZE = 1000;
 // Stop the incremental crawler after this many consecutive pages contain
 // only known codes — see PLAN §6.1.
 const EMPTY_PAGE_THRESHOLD = 3;
-// Hard ceiling on pages walked in a single run, so the job can't run away.
-const MAX_PAGES = 200;
+// Hard ceiling on pages walked in a single run. The actual Epic catalog is
+// large (~500k+ rows); we cap to avoid runaway runs but the cap is generous
+// enough that a cold start covers everything in one go.
+const MAX_PAGES = 2000;
 
 interface CrawlResult {
   pagesWalked: number;

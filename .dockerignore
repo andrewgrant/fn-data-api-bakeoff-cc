@@ -1,0 +1,15 @@
+.git
+.gitignore
+node_modules
+**/node_modules
+data
+**/data
+dist
+**/dist
+*.log
+.env
+.env.*
+.DS_Store
+PLAN.md
+README.md
+instructions.md

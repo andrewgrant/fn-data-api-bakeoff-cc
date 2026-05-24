@@ -10,6 +10,7 @@ import {
 } from '../ingest/dailyRollup.js';
 import { runCreatorRollup } from '../ingest/creatorRollup.js';
 import { runPrune } from '../ingest/prune.js';
+import { runDiscovery } from '../ingest/discovery.js';
 import { recordJobRun } from '../ingest/state.js';
 import { createLogger, type MiniLogger } from '../lib/log.js';
 
@@ -22,6 +23,7 @@ const jobs: Record<string, (l: MiniLogger) => Promise<{ note?: string }>> = {
   'daily-rollup-tier2': runDailyRollupTier2,
   'daily-rollup-tier3': runDailyRollupTier3,
   'creator-rollup': runCreatorRollup,
+  discovery: (l) => runDiscovery(l, 500),
   prune: runPrune,
 };
 

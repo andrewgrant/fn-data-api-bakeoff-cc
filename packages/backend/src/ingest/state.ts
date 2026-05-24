@@ -9,6 +9,7 @@ export type JobName =
   | 'daily-rollup-tier2'
   | 'daily-rollup-tier3'
   | 'creator-rollup'
+  | 'discovery'
   | 'prune';
 
 // Expected interval between successful runs, in seconds. Used by /api/health
@@ -22,6 +23,7 @@ export const JOB_CADENCE_SECONDS: Record<string, number> = {
   'daily-rollup-tier2': 24 * 3600,
   'daily-rollup-tier3': 7 * 24 * 3600,
   'creator-rollup': 3600,
+  discovery: 3600,
   prune: 24 * 3600,
 };
 

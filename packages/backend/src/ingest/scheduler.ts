@@ -10,6 +10,7 @@ import {
 } from './dailyRollup.js';
 import { runCreatorRollup } from './creatorRollup.js';
 import { runPrune } from './prune.js';
+import { runDiscovery } from './discovery.js';
 import { recordJobRun, type JobName } from './state.js';
 import type { MiniLogger } from '../lib/log.js';
 
@@ -56,6 +57,9 @@ export function startScheduler(_db: Database, log: MiniLogger) {
     timezone: 'UTC',
   });
   cron.schedule('30 * * * *', () => void withGuard('creator-rollup', log, runCreatorRollup));
+  // Discovery: try to find popular islands among the unscored ones every 30 min
+  // until the catalog is well-covered. Runs in addition to the regular rollups.
+  cron.schedule('20,50 * * * *', () => void withGuard('discovery', log, (l) => runDiscovery(l, 500)));
   cron.schedule('0 3 * * *', () => void withGuard('prune', log, runPrune), { timezone: 'UTC' });
 
   void kickstart(log);
@@ -68,6 +72,7 @@ async function kickstart(log: MiniLogger) {
     if (row.n === 0) {
       log.info('catalog is empty; running first incremental crawl now');
       await withGuard('catalog-crawl-incremental', log, runCatalogIncremental);
+      await withGuard('discovery', log, (l) => runDiscovery(l, 500));
       await withGuard('live-ccu', log, runLiveCcu);
       await withGuard('hourly-rollup', log, runHourlyRollup);
       await withGuard('creator-rollup', log, runCreatorRollup);

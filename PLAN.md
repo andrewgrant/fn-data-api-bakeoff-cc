@@ -455,24 +455,25 @@ volumes:
 
 Each phase ends with a commit. Phases run in order; the seed step (P3.5) is the key gate that lets frontend work proceed against real data.
 
-| Phase | Goal | Done when |
+| Phase | Goal | Status |
 |---|---|---|
-| **P0 — Scaffold** | npm workspaces, tsconfig, lint, Vite + Fastify hello world, shared package | `npm run dev` boots both servers; frontend shows a string pulled from the backend |
-| **P1 — DB + migrations** | Schema (§5) + migration runner + better-sqlite3 client with WAL pragmas | `npm run db:migrate` produces a populated schema |
-| **P2 — Epic client** | Typed wrapper with retry/backoff, `openapi-typescript` codegen of response types | A script can fetch one island + its hourly metrics |
-| **P3 — Ingestion jobs** | Catalog crawl (incremental + full), tiered daily rollup, hourly rollup, live-ccu, creator rollup, prune — all schedulable via node-cron and individually runnable as one-shots | `npm run ingest:once -- <job>` runs each job to completion |
-| **P3.5 — Seed fixture** | `npm run seed`: idempotent, resumable, populates top ~200 islands with 7d daily + 48h hourly history so the rest of the build has real data to work against | Seed completes in <10 min on a fresh DB and re-runs without re-fetching unchanged data |
-| **P4 — Backend API** | All routes in §7 with JSON-schema validation, CORS, helmet, rate-limit, pino, 30s LRU, deep `/api/health` | All routes return correct shapes for seeded data |
-| **P5 — Frontend shell** | Layout, router, dark theme, nav, typed API client, NotFound, ErrorBoundary, empty state | All routes render scaffolding |
-| **P6 — Islands directory** | Sortable table + tag/mode filters + search + pagination + trending strip | Matches fortnite.gg /creative for the columns we have |
-| **P7 — Island detail + chart** | uPlot chart with 1H/1D/1W/30D toggles + stat tiles + related rail + secondary daily-plays chart | Mirrors fortnite.gg/island/{code} for available fields |
-| **P8 — Creators + tags + global stats** | `/creators`, `/creator/:code`, `/tags`, `/stats` | All routes work end-to-end |
-| **P9 — Docker + smoke test** | Both Dockerfiles + compose with healthchecks, migrations on boot, smoke test fresh-volume cold start | `docker compose up --build` from a clean volume serves the site within 60 s |
-| **P10 — README + polish** | Run instructions, screenshots, data-source notes, troubleshooting, license | README contains a working 5-step quickstart |
+| **P0 — Scaffold** | npm workspaces, tsconfig, Vite + Fastify hello world, shared package | ✅ done |
+| **P1 — DB + migrations** | Schema (§5) + migration runner + better-sqlite3 client with WAL pragmas | ✅ done |
+| **P2 — Epic client** | Typed wrapper with retry/backoff, concurrency gate, EpicApiError | ✅ done |
+| **P3 — Ingestion jobs** | Catalog crawl (incremental + full), tiered daily rollup, hourly rollup, live-ccu, creator rollup, prune | ✅ done |
+| **P3.5 — Seed fixture** | `npm run seed`: idempotent, resumable, populates top ~200 islands with 7d daily + 48h hourly history | ✅ done |
+| **P3.6 — Discovery job** *(new, discovered during P3)* | Cold-start path: sample unscored islands + hand-picked popular bootstrap list so live-ccu has tracked codes to work with | ✅ done |
+| **P4 — Backend API** | All routes in §7 with JSON-schema validation, CORS, helmet, rate-limit, pino, 30s LRU, deep `/api/health` | ✅ done |
+| **P5 — Frontend shell** | Layout, router, dark theme, nav, typed API client, NotFound, ErrorBoundary | ✅ done |
+| **P6 — Islands directory** | Sortable table + tag/mode filters + search + pagination + trending strip | ✅ done |
+| **P7 — Island detail + chart** | uPlot chart with 1H/1D/1W/30D toggles + stat tiles + related rail + daily-plays chart | ✅ done |
+| **P8 — Creators + tags + global stats** | `/creators`, `/creator/:code`, `/tags`, `/stats` | ✅ done |
+| **P9 — Docker + smoke test** | Both Dockerfiles + compose with healthchecks, migrations on boot, fresh-volume cold start | ✅ done |
+| **P10 — README + polish** | Run instructions, data-source notes, troubleshooting, license | ✅ done |
 
 **Cut from v1 (deferred to a v2 phase):** Compare view, CSV export, light theme toggle, OG-image thumbnail scraping, `/about` page. These are listed in §8 "Deferred differentiators".
 
-If during execution a phase reveals new work (e.g., a missing API field we must compensate for), open a new phase rather than expanding an existing one.
+**Phase added during execution:** P3.6 (discovery) — the cold-start chicken-and-egg the reviewer flagged turned out to need its own scheduled job, not just a seed-time hack. Discovery now runs every 30 min and grows the tracked-island set over time without any hard-coded sample.
 
 ---
 

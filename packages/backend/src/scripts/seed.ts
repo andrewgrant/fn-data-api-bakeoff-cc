@@ -1,6 +1,7 @@
 import { runMigrations } from '../db/migrate.js';
-import { closeDb } from '../db/client.js';
+import { closeDb, getDb } from '../db/client.js';
 import { runCatalogIncremental } from '../ingest/catalogCrawler.js';
+import { runDiscovery } from '../ingest/discovery.js';
 import { runLiveCcu } from '../ingest/liveCcu.js';
 import { runHourlyRollup } from '../ingest/hourlyRollup.js';
 import { runCreatorRollup } from '../ingest/creatorRollup.js';
@@ -10,6 +11,7 @@ import { createLogger } from '../lib/log.js';
 const log = createLogger();
 
 async function step(name: string, fn: () => Promise<{ note?: string }>) {
+  log.info({ step: name }, 'seed step starting');
   const t0 = Date.now();
   try {
     const r = await fn();
@@ -26,11 +28,30 @@ async function step(name: string, fn: () => Promise<{ note?: string }>) {
 async function main() {
   log.info('seed: starting');
   runMigrations();
-  await step('catalog-crawl-incremental', () => runCatalogIncremental(log));
+  const db = getDb();
+
+  // Idempotency: if we already have a catalog, skip the expensive crawl —
+  // the scheduler will keep it fresh. The discovery / live-ccu / rollup
+  // steps are cheap enough to always rerun.
+  const catalogSize =
+    (db.prepare('SELECT COUNT(*) AS n FROM islands').get() as { n: number }).n;
+  if (catalogSize < 10_000) {
+    await step('catalog-crawl-incremental', () => runCatalogIncremental(log));
+  } else {
+    log.info({ catalogSize }, 'catalog already populated; skipping crawl');
+  }
+
+  await step('discovery', () => runDiscovery(log, 500));
   await step('live-ccu', () => runLiveCcu(log));
   await step('hourly-rollup', () => runHourlyRollup(log));
   await step('creator-rollup', () => runCreatorRollup(log));
-  log.info('seed: done');
+
+  const ccuSeeded =
+    (db.prepare('SELECT COUNT(*) AS n FROM islands WHERE current_ccu IS NOT NULL').get() as {
+      n: number;
+    }).n;
+  log.info({ islands: catalogSize, withCurrentCcu: ccuSeeded }, 'seed: done');
+
   closeDb();
 }
 

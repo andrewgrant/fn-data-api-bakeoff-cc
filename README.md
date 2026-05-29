@@ -100,6 +100,45 @@ survives `docker compose down` (without `-v`).
 
 ---
 
+## Deploy to Railway (two services)
+
+The repo ships per-service Railway configs that point at the existing
+Dockerfiles. Both services build from the **repo root** (the Dockerfiles
+`COPY` the workspace manifests), so leave each service's *Root Directory*
+at `/`.
+
+**1. Backend service**
+- New service → deploy from this GitHub repo.
+- Settings → *Config file path*: `railway.backend.json`.
+- Variables: `PORT=3101` (pin it so the frontend can find it), optionally
+  `EPIC_CONCURRENCY=5`.
+- Add a **Volume** mounted at `/app/data` (persists the SQLite DB).
+- Deploy. Note the generated public domain, e.g. `https://fn-backend-production.up.railway.app`.
+- Healthcheck is `/api/health/live` (liveness — won't restart-loop on ingest lag).
+
+**2. Frontend service**
+- New service in the same project → same repo.
+- Settings → *Config file path*: `railway.frontend.json`.
+- Variables → **build-time**: `VITE_API_BASE=https://fn-backend-production.up.railway.app/api`
+  (the backend's public domain + `/api`). This is inlined into the bundle at
+  build time; the SPA then calls the backend directly (CORS is open), so no
+  proxy wiring is needed between services.
+- Leave `BACKEND_UPSTREAM` unset — the nginx `/api` proxy is only for
+  docker-compose; on Railway the SPA uses the absolute `VITE_API_BASE`.
+- Railway injects `PORT`; the frontend's entrypoint renders nginx to listen
+  on it automatically.
+- Deploy. Open the frontend's public domain.
+
+If you change `VITE_API_BASE`, redeploy the frontend (Vite bakes env at build
+time, not runtime).
+
+> Why no railpack/start script? This is a Docker-first monorepo with two
+> images. The `railway.*.json` files select the `DOCKERFILE` builder so
+> Railway uses `packages/{backend,frontend}/Dockerfile` instead of trying to
+> autodetect a Node start command at the repo root.
+
+---
+
 ## HTTP API
 
 All endpoints under `/api`. JSON in / JSON out. CORS open. Rate limited to
@@ -117,7 +156,8 @@ All endpoints under `/api`. JSON in / JSON out. CORS open. Rate limited to
 | `GET` | `/api/stats/global` | Aggregates + per-job ingest state. |
 | `GET` | `/api/meta/tags` | All tags with counts. |
 | `GET` | `/api/meta/modes` | All `createdIn` values with counts. |
-| `GET` | `/api/health` | `{ ok, db, ingest }`. Returns 503 if any job's lag exceeds 2× its cadence. |
+| `GET` | `/api/health` | `{ ok, db, ingest }`. Returns 503 if any job's lag exceeds 2× its cadence. Use for the deep readiness view. |
+| `GET` | `/api/health/live` | Liveness — 200 while the process + DB are up, ignoring ingest lag. Use for platform healthchecks. |
 
 `/api/islands` query params: `sort` (one of `players_now`, `peak_24h`,
 `peak_alltime`, `minutes_24h`, `favorites_total`, `favorites_24h`, `plays_24h`,

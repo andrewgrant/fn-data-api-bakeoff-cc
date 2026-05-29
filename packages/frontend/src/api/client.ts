@@ -16,7 +16,11 @@ import type {
   SortDir,
 } from '@fn/shared';
 
-const BASE = '/api';
+// In local dev and docker-compose, the frontend is served behind a proxy that
+// forwards /api to the backend, so a relative base works. On split hosting
+// (e.g. two Railway services) set VITE_API_BASE at build time to the backend's
+// public origin, e.g. "https://fn-backend.up.railway.app/api". CORS is open.
+const BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || '/api';
 
 async function get<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
   const url = new URL(path, window.location.origin);

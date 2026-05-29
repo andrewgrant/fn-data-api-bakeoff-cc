@@ -17,11 +17,14 @@ services:
       - "3101:3101"
     restart: unless-stopped
     healthcheck:
+      # Liveness, not the deep /api/health — the deep check returns 503 when
+      # ingest jobs are stale, which would wrongly block startup (and the
+      # frontend that depends on it) on a DB with old data.
       test:
         - CMD
         - node
         - -e
-        - "fetch('http://127.0.0.1:3101/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        - "fetch('http://127.0.0.1:3101/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
       interval: 15s
       timeout: 10s
       retries: 10
@@ -32,6 +35,9 @@ services:
       context: .
       dockerfile: packages/frontend/Dockerfile
     image: fn-islands-frontend:latest
+    environment:
+      - PORT=3100
+      - BACKEND_UPSTREAM=backend:3101
     ports:
       - "3100:3100"
     depends_on:

@@ -3,6 +3,20 @@ import { getDb } from '../db/client.js';
 import { readAllJobStatus, jobLagSeconds, JOB_CADENCE_SECONDS } from '../ingest/state.js';
 
 export async function healthRoutes(server: FastifyInstance) {
+  // Liveness: 200 as long as the process is up and the DB is reachable.
+  // Does NOT factor in job lag, so platform healthchecks won't restart-loop
+  // the container just because ingestion is behind. Use this for Railway /
+  // k8s liveness probes; use /health for the deep readiness view.
+  server.get('/health/live', async (_req, reply) => {
+    try {
+      getDb().prepare('SELECT 1').get();
+      return { ok: true };
+    } catch {
+      reply.code(503);
+      return { ok: false };
+    }
+  });
+
   server.get('/health', async (_req, reply) => {
     let dbOk: 'ok' | 'fail' = 'ok';
     try {
